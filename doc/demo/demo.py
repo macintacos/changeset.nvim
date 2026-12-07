@@ -5,13 +5,15 @@
 # ///
 """Stage and play the README demo in a Rex session of its own, for you to record.
 
-Clones the private changeset-sandbox's feat/session-store and opens two tabs on it: a
-review in your own Neovim config, with this checkout's changeset ahead of the installed
-one, and agent.py, a scripted stand-in for Claude Code. It opens the sidebar once out of
-sight, so the language servers fill in its symbols, then waits while you start a screen
-recording of the Rex window. Press Enter and Rex shows the session while the script types
-the review, submits it to agent.py and watches its edits arrive. Stop the recording when
-it says so, then press Enter again to close the session and delete the clone.
+Clones the private changeset-sandbox's feat/session-store and opens a tab on it: a review
+in your own Neovim config, with this checkout's changeset ahead of the installed one, and
+agent.py, a scripted stand-in for Claude Code, in a floating pane minimized over it. It
+opens the sidebar once out of sight, so the language servers fill in its symbols, then
+waits while you start a screen recording of the Rex window. Press Enter and Rex shows the
+session while the script types the review and submits it to agent.py, whose pane comes up
+over the review, then minimizes that pane to watch the agent's edits arrive. Stop the
+recording when it says so, then press Enter again to close the session and delete the
+clone.
 
 Turn the recording into the GIF, cutting what it caught before Rex showed the demo:
 
@@ -42,6 +44,8 @@ CHECKTIME: Final = (
     ' vim.schedule_wrap(function() vim.cmd("silent! checktime") end))'
 )
 TYPING: Final = 0.07
+# The agent's floating pane, as [x, y, w, h] fractions of the tab.
+AGENT_BOUNDS: Final = [0.1, 0.1, 0.8, 0.8]
 # A block's creator owns it until an app shows it, and only its owner can resize it.
 RESIZE: Final = """
 local block = rex.args.block
@@ -54,6 +58,11 @@ REX: Final = sh.Command("rex").bake(_tty_out=False)
 
 class _Window(TypedDict):
     window_id: str
+    block_ids: list[str]
+
+
+class _Layer(TypedDict):
+    layer_id: str
     block_ids: list[str]
 
 
@@ -104,12 +113,42 @@ class Pane:
 
 @dataclass(frozen=True, slots=True)
 class Demo:
-    """The demo's Rex session: the review's tab, then the agent's."""
+    """The demo's Rex session: the review, with the agent floating over it."""
 
     session: str
-    review_window: str
     review: Pane
     agent: Pane
+    agent_layer: str
+
+
+def _minimize(session: str, layer: str) -> None:
+    """Minimize the floating `layer`, which focus raises again."""
+    request = {"session_id": session, "layer_id": layer, "state": "minimized"}
+    REX.api(
+        "call", "-s", session, "session.set_layer_state", "-", _in=json.dumps(request)
+    )
+
+
+def _float_agent(session: str, window: str) -> _Layer:
+    """Open agent.py floating over the review, minimized until a submit focuses it."""
+    options = {"command": [str(HERE / "agent.py")], "cwd": SANDBOX}
+    block = {
+        "flavor": "com.superlogical.terminal.shell",
+        "label": "claude",
+        "options": options,
+    }
+    request = {
+        "session_id": session,
+        "window_id": window,
+        "bounds": AGENT_BOUNDS,
+        "layout": {"block": block},
+    }
+    created = REX.api(
+        "call", "-s", session, "session.new_layer", "-", _in=json.dumps(request)
+    )
+    layer: _Layer = json.loads(str(created))
+    _minimize(session, layer["layer_id"])
+    return layer
 
 
 def _stage(state: str) -> Demo:
@@ -120,13 +159,12 @@ def _stage(state: str) -> Demo:
     created: _Session = json.loads(str(REX.new("changeset-demo", *tab, "--", *nvim)))
     session = created["session_id"]
     review = created["initial_windows"][0]
-    tab = ["new", "-s", session, "claude", "-c", SANDBOX, "--focus=false", "--json"]
-    agent: _Window = json.loads(str(REX.window(*tab, "--", str(HERE / "agent.py"))))
+    agent = _float_agent(session, review["window_id"])
     return Demo(
         session,
-        review["window_id"],
         Pane(session, review["block_ids"][0]),
         Pane(session, agent["block_ids"][0]),
+        agent["layer_id"],
     )
 
 
@@ -311,7 +349,7 @@ def _filter(review: Pane) -> None:
 
 
 def _submit(demo: Demo) -> None:
-    """Submit, which pastes the review into the agent's prompt and focuses its tab."""
+    """Submit, which pastes the review into the agent's prompt and raises its pane."""
     demo.review.press("ctrl+g")
     demo.review.write("s")
     time.sleep(2.2)
@@ -320,8 +358,8 @@ def _submit(demo: Demo) -> None:
 
 
 def _watch_edits(demo: Demo) -> None:
-    """Go back to the review, where the agent's edits arrive in the tree and preview."""
-    REX("focus", "-s", demo.session, demo.review_window)
+    """Minimize the agent, so its edits arrive in the review's tree and preview."""
+    _minimize(demo.session, demo.agent_layer)
     time.sleep(0.9)
     demo.review.write("gg")
     time.sleep(0.2)
