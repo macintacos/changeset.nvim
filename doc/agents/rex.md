@@ -1,27 +1,28 @@
 # Rex calls
 
 `lua/changeset/agent.lua` hands a review to an AI agent running in another pane of the same
-Rex session. It pastes the text into the agent's prompt unsent and focuses that pane, so the
-user adds context and presses Enter. These are the calls it makes, the JSON it reads, and
-what each one can surprise you with.
+Rex tab, tiled or floating. It pastes the text into the agent's prompt unsent and focuses
+that pane, so the user adds context and presses Enter. These are the calls it makes, the
+JSON it reads, and what each one can surprise you with.
 
 ## Calls
 
 Each call runs `rex` from PATH through `Process.run` with a 5-second timeout, scoped with
-`-s $REX_SESSION`. A spawn that fails, the binary gone since the check or an argv over the
-OS limit, counts as a refused call.
+`-s $REX_BLOCK`, Neovim's own pane, since a block's ID also names its session. A spawn that
+fails, the binary gone since the check or an argv over the OS limit, counts as a refused
+call.
 
 | Command                                     | Reads                               |
 | ------------------------------------------- | ----------------------------------- |
-| `rex do -s <session> -e <LIST>`             | `{"panes":[…]}`                     |
-| `rex api call -s <session> block.event -`   | nothing; the paste event on stdin   |
-| `rex focus -s <session> <block_id>`         | nothing                             |
+| `rex do -s <own> -e <LIST> block=<own>`     | `{"panes":[…]}`                     |
+| `rex api call -s <own> block.event -`       | nothing; the paste event on stdin   |
+| `rex focus -s <own> <block_id>`             | nothing                             |
 
 `LIST` is a Lua script that runs inside `rex do`, in Rex's own Lua 5.1, not Neovim's. For
-each terminal block of the session it returns the block's `block_id` and `label`, the
-`records` of its `program_status` method and the `foreground` of its `process` method. The
-specs fake `rex`, so they never run the script: check a change to it against a real Rex
-server, from a Rex pane, before committing.
+each terminal block in the tab holding `block`, in any of its layers, tiled or floating, it
+returns the block's `block_id` and `label`, the `records` of its `program_status` method and
+the `foreground` of its `process` method. The specs fake `rex`, so they never run the
+script: check a change to it against a real Rex server, from a Rex pane, before committing.
 
 ## Which panes are agents
 
@@ -34,8 +35,9 @@ process IDs. Rex keeps an `idle` or `done` record after its program exits, and w
 owner check a shell left at its prompt would list as the agent that ran there. The pane
 changeset runs in, `$REX_BLOCK`, never lists.
 
-Without a non-empty `$REX_SESSION`, Neovim is not in a Rex pane, and changeset makes no
-call at all; with it but no `rex` on PATH, changeset says so and makes none either.
+Rex sets `$REX_BLOCK` in each pane it opens, and no session variable. Without a non-empty
+`$REX_BLOCK`, Neovim is not in a Rex pane, and changeset makes no call at all; with it but
+no `rex` on PATH, changeset says so and makes none either.
 
 An agent's `state` is `idle`, `working`, `done`, `blocked` or `error`; `idle` and `done`
 both mean it is ready for input. A row names it by `effective_app`, such as `claude-code`,

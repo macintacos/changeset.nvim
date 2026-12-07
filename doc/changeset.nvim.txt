@@ -1070,9 +1070,10 @@ SUBMIT                                                      *changeset-submit*
 `:Changeset review submit` (`<C-g>s`) pastes the branch's saved review
 comments into an AI agent's prompt, without pressing Enter, so you can add
 context first, then focuses the agent. It needs Neovim running in a Rex
-pane. An agent is another pane of the Rex session whose program reports its
-status to Rex, as Claude Code does. With one agent, the review goes straight
-there; with several, changeset asks which (|changeset-agent-picker|).
+pane. An agent is another pane of the same Rex tab, tiled or floating,
+whose program reports its status to Rex, as Claude Code and OpenCode do. With
+one agent, the review goes straight there; with several, changeset asks which
+(|changeset-agent-picker|).
 
 Once the paste lands, the comments pasted leave the review, so the next
 submit sends only what you write after it. They become one of the branch's

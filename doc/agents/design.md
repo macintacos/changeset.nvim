@@ -888,7 +888,7 @@ Attaching is visible to the rest of Neovim:
 ### Submitting hands the review to an agent
 
 `:Changeset review submit` turns the review into text and pastes it into an AI agent's prompt in
-another pane of the same Rex session, through `changeset.agent`. An agent is a pane whose
+another pane of the same Rex tab, through `changeset.agent`. An agent is a pane whose
 foreground program reports its status to Rex, as Claude Code does; once that program exits
 the pane is no agent, though Rex keeps its last status. Each review comment
 becomes a block: its backticked `path:Lfirst-Llast`, `path:Lline` for one line or the bare
@@ -902,7 +902,7 @@ needs is still typed after the paste. A blank one leaves no blank line behind.
 
 The paste is left unsent and the agent's pane focused. The review is the start of a
 conversation, not all of it: the user adds what the comments don't say, such as what to
-fix first, and presses Enter. With one agent in the session it goes there; with several,
+fix first, and presses Enter. With one agent in the tab it goes there; with several,
 the agent picker of § Dialogs asks, so the user never routes a review to an agent they can't
 see. Its title counts what goes, "Submit 3 review comments".
 
