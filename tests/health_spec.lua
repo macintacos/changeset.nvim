@@ -112,15 +112,19 @@ describe("changeset.health", function()
     assert.equal("warn", level({ rex = false }, "not inside a Rex pane"))
   end)
 
-  it("probes Rex from its session variable and executable", function()
-    local saved = vim.env.REX_SESSION
-    vim.env.REX_SESSION = nil
+  it("probes Rex from its pane variable and executable", function()
+    local saved = vim.env.REX_BLOCK
+    vim.env.REX_BLOCK = nil
     local outside = checked_level("Rex")
-    vim.env.REX_SESSION = ""
+    vim.env.REX_BLOCK = ""
     local empty = checked_level("Rex")
-    vim.env.REX_SESSION = saved
+    require("support.rex")
+    vim.env.REX_BLOCK = "b0"
+    local inside = checked_level("Rex")
+    vim.env.REX_BLOCK = saved
     assert.equal("warn", outside)
     assert.equal("warn", empty)
+    assert.equal("ok", inside)
   end)
 
   it("reports the icon provider, and warns without one", function()

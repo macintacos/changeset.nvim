@@ -62,7 +62,6 @@ describe("changeset.agent", function()
 
   before_each(function()
     fake.reset()
-    vim.env.REX_SESSION = "s1"
     vim.env.REX_BLOCK = "b0"
   end)
 
@@ -78,7 +77,7 @@ describe("changeset.agent", function()
     assert.is_nil(err)
     assert.equal("alpha", name)
     local calls = writes()
-    assert.same({ { "api", "call", "-s", "s1", "block.event", "-" }, { "focus", "-s", "s1", "b1" } }, {
+    assert.same({ { "api", "call", "-s", "b0", "block.event", "-" }, { "focus", "-s", "b0", "b1" } }, {
       present(calls[1]).args,
       present(calls[2]).args,
     })
@@ -88,10 +87,12 @@ describe("changeset.agent", function()
     )
   end)
 
-  it("lists the panes of this Rex session", function()
+  it("lists the panes of this pane's tab, from its session", function()
     fake.set("do", fake.panes({ mine, alpha }))
     send("hi")
-    assert.same({ "do", "-s", "s1", "-e" }, vim.list_slice(present(fake.calls()[1]).args, 1, 4))
+    local args = present(fake.calls()[1]).args
+    assert.same({ "do", "-s", "b0", "-e" }, vim.list_slice(args, 1, 4))
+    assert.equal("block=b0", args[6])
   end)
 
   it("offers several agents under the title it is given, with where each works, and sends to the pick", function()
@@ -313,11 +314,11 @@ describe("changeset.agent", function()
 
   it("reports that there is no agent when none is left", function()
     fake.set("do", fake.panes({ mine }))
-    assert.equal("no agent in this Rex session", (send("hi")))
+    assert.equal("no agent in this Rex tab", (send("hi")))
   end)
 
   it("refuses outside Rex without calling it", function()
-    vim.env.REX_SESSION = nil
+    vim.env.REX_BLOCK = nil
     local err = send("hi")
     assert.matches("not inside a Rex pane", present(err))
     assert.same({}, fake.calls())
@@ -335,9 +336,9 @@ describe("changeset.agent", function()
     assert.truthy(err)
   end)
 
-  it("refuses when rex can't list the session's panes", function()
+  it("refuses when rex can't list the tab's panes", function()
     fake.set("do", fake.error(1))
-    assert.equal("Rex did not list this session's panes", (send("hi")))
+    assert.equal("Rex did not list this tab's panes", (send("hi")))
   end)
 
   it("refuses an agent that is at a prompt by the time of the send", function()

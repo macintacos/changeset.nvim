@@ -1,4 +1,4 @@
----Hands text to an AI agent in another pane of the same Rex session.
+---Hands text to an AI agent in another pane of the same Rex tab.
 local comment_store = require("changeset.comment_store")
 local dialog = require("changeset.dialog")
 local git = require("changeset.git")
@@ -14,7 +14,7 @@ local M = {}
 ---@field effective_app string?
 ---@field owner { pid: integer, name: string }? The pane's foreground process when the report arrived.
 
----A pane of the session, as `LIST` reports it.
+---A pane of the tab, as `LIST` reports it.
 ---@class changeset.RexPane
 ---@field block_id string
 ---@field label string?
@@ -44,12 +44,20 @@ local M = {}
 local TIMEOUT = 5000
 -- rex's exit status when a target is not found.
 local NOT_FOUND = 3
--- Runs inside `rex do`, in Rex's own Lua, not Neovim's.
+-- Runs inside `rex do`, in Rex's own Lua, not Neovim's: the terminal panes of the tab holding `rex.args.block`, its
+-- tiled and floating layers alike.
 local LIST = [[
 local terminal = "com.superlogical.terminal"
+local blocks = rex.session.list_blocks({}).blocks
+local window
+for _, block in ipairs(blocks) do
+  if block.block_id == rex.args.block then
+    window = block.window_id
+  end
+end
 local panes = {}
-for _, block in ipairs(rex.session.list_blocks({}).blocks) do
-  if block.creator_name == terminal then
+for _, block in ipairs(blocks) do
+  if window and block.window_id == window and block.creator_name == terminal then
     local id = { block_id = block.block_id }
     panes[#panes + 1] = {
       block_id = block.block_id,
@@ -97,7 +105,7 @@ end
 ---The agents in `panes` other than `own`: those whose foreground program reports a status naming itself, in Rex's
 ---order.
 ---@param panes changeset.RexPane[]
----@param own string?
+---@param own string
 ---@param branch_at fun(dir: string): string?
 ---@return changeset.Agent[]
 function M._agents(panes, own, branch_at)
@@ -224,29 +232,25 @@ local function branch_at(dir)
   return root and comment_store.branch(root)
 end
 
----Where Neovim runs: its Rex session and its own pane.
----@class changeset.RexHere
----@field session string
----@field block string?
-
----@param here changeset.RexHere
+---The agents in the tab holding `own`, Neovim's pane, whose ID also names its session.
+---@param own string
 ---@param cb fun(agents: changeset.Agent[]?)
-local function list_agents(here, cb)
-  rex({ "do", "-s", here.session, "-e", LIST }, nil, function(result)
-    cb(result and M._agents(result.panes or {}, here.block, branch_at))
+local function list_agents(own, cb)
+  rex({ "do", "-s", own, "-e", LIST, "block=" .. own }, nil, function(result)
+    cb(result and M._agents(result.panes or {}, own, branch_at))
   end)
 end
 
 ---Re-checks `agent` is ready, pastes `text`, then focuses its pane.
 ---@param text string
 ---@param agent changeset.Agent
----@param here changeset.RexHere
+---@param own string
 ---@param cb fun(err: string?, agent: string?)
-local function deliver(text, agent, here, cb)
+local function deliver(text, agent, own, cb)
   local name = agent.app
-  list_agents(here, function(agents)
+  list_agents(own, function(agents)
     if not agents then
-      return cb("Rex did not list this session's panes")
+      return cb("Rex did not list this tab's panes")
     end
     local why = M._unready(agents, agent.block, name)
     if why then
@@ -254,11 +258,11 @@ local function deliver(text, agent, here, cb)
     end
     -- A paste event, which Rex brackets when the agent asked for bracketed paste, so newlines do not reach it as Enter.
     local paste = vim.json.encode({ block_id = agent.block, event = { type = "paste", payload = { text = text } } })
-    rex({ "api", "call", "-s", here.session, "block.event", "-" }, paste, function(pasted, missing)
+    rex({ "api", "call", "-s", own, "block.event", "-" }, paste, function(pasted, missing)
       if not pasted then
         return cb(missing and name .. " closed" or "Rex refused the paste")
       end
-      rex({ "focus", "-s", here.session, agent.block }, nil, function()
+      rex({ "focus", "-s", own, agent.block }, nil, function()
         cb(nil, name)
       end)
     end)
@@ -302,7 +306,7 @@ local function pick(candidates, opts, cb)
   )
 end
 
----Sends `text` to an AI agent in this Rex session: straight to the only one, else to the one picked in a dialog.
+---Sends `text` to an AI agent in this Rex tab: straight to the only one, else to the one picked in a dialog.
 ---Pastes it into the agent's prompt unsent, then focuses the agent's pane.
 ---@param text string
 ---@param opts changeset.AgentSendOpts
@@ -315,21 +319,20 @@ function M.send(text, opts, cb)
       cb(why)
     end)
   end
-  local session = present(vim.env.REX_SESSION)
-  if not session then
+  local own = present(vim.env.REX_BLOCK)
+  if not own then
     return refuse("not inside a Rex pane, so there's no agent to paste it into")
   end
   if vim.fn.executable("rex") ~= 1 then
     return refuse("rex isn't on PATH, so there's no agent to paste it into")
   end
-  local here = { session = session, block = present(vim.env.REX_BLOCK) }
-  list_agents(here, function(candidates)
+  list_agents(own, function(candidates)
     if not candidates then
-      return cb("Rex did not list this session's panes")
+      return cb("Rex did not list this tab's panes")
     end
     ---@param agent changeset.Agent
     local function to(agent)
-      deliver(text, agent, here, function(err, name)
+      deliver(text, agent, own, function(err, name)
         if not err then
           last_agent[opts.root] = last_agent[opts.root] or {}
           last_agent[opts.root][branch_key(opts.root)] = { block = agent.block, dir = agent.cwd }
@@ -338,7 +341,7 @@ function M.send(text, opts, cb)
       end)
     end
     if #candidates == 0 then
-      return cb("no agent in this Rex session")
+      return cb("no agent in this Rex tab")
     elseif #candidates == 1 then
       return to(candidates[1])
     end

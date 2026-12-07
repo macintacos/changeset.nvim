@@ -69,7 +69,7 @@ local function probe()
     nvim_012 = vim.fn.has("nvim-0.12") == 1,
     git = vim.fn.executable("git") == 1,
     gh = vim.fn.executable("gh") == 1,
-    rex = (vim.env.REX_SESSION or "") ~= "" and vim.fn.executable("rex") == 1,
+    rex = (vim.env.REX_BLOCK or "") ~= "" and vim.fn.executable("rex") == 1,
     icons = icons.source() or (loads("mini.icons") and "installed"),
     which_key = loads("which-key"),
     mini_pick = mini_pick,
