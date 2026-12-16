@@ -41,5 +41,4 @@ compiles them into `.tests/data/nvim/site/parser` with the `nvim-treesitter` pin
 those parsers, never the ones under your own `stdpath("data")`.
 
 `mise run setup` and `mise run preflight` run it first. `mise run test` only waits for it
-when both run together, so a missing parser fails the suite instead of compiling during
-pre-push.
+when both run together, so a missing parser fails the suite instead of compiling first.
