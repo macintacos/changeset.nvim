@@ -5,7 +5,7 @@ import "package://github.com/jdx/hk/releases/download/v2.3.0/hk@2.3.0#/Builtins.
 // Keep the amends/import version in lockstep with the `hk` version in mise.toml.
 //   mise run format -> the `fix` hook   -> `formatters` (write mode)
 //   mise run lint   -> the `check` hook -> `formatters` + `linters` + `typecheck` (read-only)
-// `pre-commit` runs formatters + linters; `pre-push` runs the type checks and tests (Lua, scripts/).
+// `pre-commit` runs formatters + linters.
 //
 // Step keys use a uniform `Language(Action)  [[builtins.tool]]` scheme,
 // column-aligned on the bracket tag, so hk's per-run output reads consistently.
@@ -82,23 +82,21 @@ local linters = new Mapping<String, Step> {
   ["Git(LargeFile)    [[builtins.check_added_large_files]]"] = Builtins.check_added_large_files
 }
 
-// TY_UV=scripts syncs each PEP 723 script's dependencies through uv, which can fetch, so like
-// emmylua_check it runs from `check` and `pre-push` only. --extra-search-path is the only way ty
-// resolves the test's sibling import: it ignores ty.toml's extra-paths for scripts.
-local pythonTypes: Step = (Builtins.ty) {
-  check = "ty check --extra-search-path scripts {{ files }}"
-  env { ["TY_UV"] = "scripts" }
-}
-
 // emmylua_check checks the whole workspace, so a finding in any file would block every Lua
 // commit, and it first syncs the plugins pinned under .tests/deps, which can fetch. It runs
-// from `check` and `pre-push` only.
+// from `check` only.
 local typecheck = new Mapping<String, Step> {
   ["Lua(Types)        [[emmylua_check]]"] = new Step {
     glob = List("**/*.lua", ".emmyrc.json", "tests/.emmyrc.json")
     check = "mise run typecheck"
   }
-  ["Python(Types)     [[builtins.ty]]"] = pythonTypes
+  // TY_UV=scripts syncs each PEP 723 script's dependencies through uv, which can fetch, so like
+  // emmylua_check it runs from `check` only. --extra-search-path is the only way ty
+  // resolves the test's sibling import: it ignores ty.toml's extra-paths for scripts.
+  ["Python(Types)     [[builtins.ty]]"] = (Builtins.ty) {
+    check = "ty check --extra-search-path scripts {{ files }}"
+    env { ["TY_UV"] = "scripts" }
+  }
 }
 
 hooks {
@@ -121,25 +119,6 @@ hooks {
       ...formatters
       ...linters
       ...typecheck
-    }
-  }
-
-  ["pre-push"] {
-    steps = new Mapping<String, Step> {
-      // One mise run, so the `deps` both tasks depend on syncs once: two steps would race it.
-      // Output is printed only on failure, minus plenary's passing specs: hk prints a step's
-      // stderr even when it passes.
-      ["Lua(Types+Test)   [[emmylua_check, plenary]]"] = new Step {
-        // No spec or type check reads Markdown. The vimdoc stays in: docs_spec reads it.
-        exclude = List("**/*.md")
-        check =
-          #"out=$(mise run -q typecheck ::: test 2>&1) || { printf '%s\n' "$out" | grep -v 'Success.*||' >&2; exit 1; }"#
-      }
-      ["Python(Types)     [[builtins.ty]]"] = pythonTypes
-      ["Python(Test)      [[unittest]]"] = new Step {
-        glob = List("scripts/**/*.py")
-        check = "scripts/test_release.py"
-      }
     }
   }
 }
