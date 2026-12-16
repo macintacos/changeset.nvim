@@ -224,7 +224,7 @@ local function open(view)
   opening[win] = buf
   ---@async
   local function run()
-    local _, base, created, loaded = require("gitsigns.actions.diffthis").create_revision_buf(
+    local base = require("gitsigns.diff_buffers").revision(
       git_obj.repo,
       git_obj.revision,
       assert(git_obj.relpath, "changeset: the file no longer exists"),
@@ -234,17 +234,22 @@ local function open(view)
     if not base then
       return
     end
-    if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf and reaches(path) then
-      if table.concat(text, "\n") == "" then
-        -- gitsigns writes a base without the file as one blank line, which the view reads back with its newline.
-        vim.bo[base].endofline = false
-      end
-      -- Before `show`, which registers the view at once but then waits on its diff.
-      opened[win] = { buf = buf, path = path, base = base, text = text }
-      paint(win)
-      require("gitsigns.unified").show(win, base, created, loaded)
-    elseif created then
-      vim.api.nvim_buf_delete(base, { force = true })
+
+    -- Letting go of the read's hold deletes a base it made that no view took: `show` holds the base for its view.
+    if not (vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf and reaches(path)) then
+      return base:release()
+    end
+    if table.concat(text, "\n") == "" then
+      -- gitsigns writes a base without the file as one blank line, which the view reads back with its newline.
+      vim.bo[base.buf].endofline = false
+    end
+    -- Before `show`, which registers the view at once but then waits on its diff.
+    opened[win] = { buf = buf, path = path, base = base.buf, text = text }
+    paint(win)
+    local ok, err = pcall(require("gitsigns.unified").show, win, base.buf)
+    base:release()
+    if not ok then
+      error(err, 0)
     end
   end
   require("gitsigns.async").run(run):raise_on_error()
@@ -426,10 +431,12 @@ function M.tinted_rows(win, buf, top, bot)
   return view and added_rows(view.hunks or {}, top, bot) or {}
 end
 
----Whether gitsigns is there, with unified views.
+---Whether gitsigns is there, with the `diff_buffers.revision` the unified diff reads its bases through, which some
+---versions with unified views lack.
 ---@return boolean
 function M.available()
-  return (pcall(require, "gitsigns.unified"))
+  local ok, buffers = pcall(require, "gitsigns.diff_buffers")
+  return ok and buffers.revision ~= nil
 end
 
 ---Reach every file the tree lists, those closed by hand included, opening their views in every window now and from

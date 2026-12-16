@@ -151,7 +151,7 @@ describe("changeset.health", function()
   end)
 
   it("tells a gitsigns too old for the unified diff from a current one", function()
-    assert.equal("info", level({ gitsigns_unified = false }, "`gitsigns` has no unified view"))
+    assert.equal("info", level({ gitsigns_unified = false }, "`gitsigns` is too old for the unified diff"))
   end)
 
   it("names the language servers that provide symbols", function()

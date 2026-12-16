@@ -6,8 +6,8 @@ local await, await_cached, show_and_await, edit, revision, base_text =
   gutter.await, gutter.await_cached, gutter.show_and_await, gutter.edit, gutter.revision, gutter.base_text
 
 local Repo = require("gitsigns.git.repo")
+local read_text = Repo.get_file_text
 ---@cast Repo table
-local read_text = Repo.get_show_text
 ---@type string? blob whose next read has a base move land under it
 local held_blob
 
@@ -20,15 +20,18 @@ end
 ---@async
 ---@param self Gitsigns.Repo
 ---@param object string
+---@param relpath string
 ---@param encoding string?
 ---@return string[] stdout
 ---@return string? stderr
-Repo.get_show_text = function(self, object, encoding)
+---@return string? filter
+---@return string[] encoded
+Repo.get_file_text = function(self, object, relpath, encoding)
   if object == held_blob then
     held_blob = nil
     land_buffer_less()
   end
-  return read_text(self, object, encoding)
+  return read_text(self, object, relpath, encoding)
 end
 
 describe("the gutter's base", function()

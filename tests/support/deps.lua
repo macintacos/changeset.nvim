@@ -92,7 +92,7 @@ function M.install()
     ["mini.pick"] = { src = "https://github.com/nvim-mini/mini.pick", rev = "8c1f75f8ddd8c9f75d07ed2ab5718d2c3cb65a66" },
     ["gitsigns.nvim"] = {
       src = "https://github.com/lewis6991/gitsigns.nvim",
-      rev = "070a5d7b985546cc57e1fc61e5bc507fecac6045",
+      rev = "af9d944f1975414b5642cc189fb80af65f04d547",
     },
     luacov = { src = "https://github.com/lunarmodules/luacov", rev = "b1f9eae400da976b93edb7f94cf5d05f538a0655" }, -- v0.17.0
   }

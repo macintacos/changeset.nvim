@@ -27,7 +27,7 @@ local M = {}
 ---@field which_key boolean
 ---@field mini_pick false|"installed"|"set up"
 ---@field gitsigns boolean
----@field gitsigns_unified boolean Has the unified view the unified diff draws with.
+---@field gitsigns_unified boolean New enough for the unified diff.
 ---@field symbol_servers string[]
 ---@field parsers { lang: string, found: boolean }[]
 ---@field options changeset.Options
@@ -74,7 +74,7 @@ local function probe()
     which_key = loads("which-key"),
     mini_pick = mini_pick,
     gitsigns = loads("gitsigns"),
-    gitsigns_unified = loads("gitsigns.unified"),
+    gitsigns_unified = require("changeset.unified_diff").available(),
     symbol_servers = symbol_servers(),
     parsers = vim.tbl_map(function(lang)
       return { lang = lang, found = vim.treesitter.language.add(lang) ~= nil }
@@ -155,7 +155,7 @@ end
 ---@param facts changeset.health.Facts
 local function gitsigns(facts)
   if facts.gitsigns and not facts.gitsigns_unified then
-    return finding("info", "`gitsigns` has no unified view: update it for the unified diff")
+    return finding("info", "`gitsigns` is too old for the unified diff: update it")
   end
   if facts.gitsigns then
     return finding("ok", "`gitsigns` found")
