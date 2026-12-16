@@ -287,8 +287,8 @@ UNIFIED DIFF
 	open or closed (|changeset-unified-diff|). It says which, in one line.
 	Before any tree was built, it first builds one for the current
 	buffer's repository, or warns "no merge base with the default branch"
-	and stays off. Without gitsigns, or one too old for unified views, it
-	warns that the unified diff needs gitsigns and stays off.
+	and stays off. Without gitsigns, or one too old for the unified diff,
+	it warns that the unified diff needs gitsigns and stays off.
 
 STEPPING
 
