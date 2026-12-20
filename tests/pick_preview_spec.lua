@@ -150,6 +150,31 @@ describe("changeset.pick_preview", function()
       assert.equal("b1", seen.second)
     end)
 
+    it("follows the first match as the query narrows", function()
+      local a, b = numbered_file(dir, "a", 3), numbered_file(dir, "b", 3)
+      local shown
+      drive({ source = { items = { a, b } }, window = preview.window() }, {
+        {
+          ready = function()
+            return previewed() == "a1"
+          end,
+          run = function()
+            vim.api.nvim_input("b.txt")
+          end,
+        },
+        {
+          ready = function()
+            return previewed() == "b1"
+          end,
+          run = function()
+            shown = previewed()
+          end,
+        },
+      })
+
+      assert.equal("b1", shown)
+    end)
+
     it("closes the preview when the picker stops", function()
       local opened
       drive({ source = { items = { numbered_file(dir, "e", 1) } }, window = preview.window() }, {

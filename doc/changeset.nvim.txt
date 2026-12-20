@@ -494,6 +494,10 @@ bottom instead, a third of the editor's height and at least 10 lines. It moves
 between the two as you resize the editor. Its buffer is read-only, with
 'filetype' `changeset`.
 
+On Neovim 0.13 or newer the sidebar's window is 'winpinned', so |:only| from
+another window leaves it open. |changeset-sidebar-q|, the toggle and |:quit|
+in the sidebar still close it.
+
 A buffer opened while the cursor is in the sidebar, by `:edit`, |CTRL-O|, a
 picker or a jump to a definition, opens in the window you were last in
 instead, with the cursor where the command put it. The tree stays, and the

@@ -114,10 +114,13 @@ function M.point_at(win, lnum)
   vim.cmd.redraw()
   local pos = vim.fn.screenpos(win, lnum, 1)
   vim.api.nvim_input_mouse("move", "", "", 0, pos.row - 1, pos.col - 1)
-  -- Takes the move out of the input queue, which only the main loop reads and a spec never reaches, so `on_key` sees
-  -- it. `getchar` then skips it, answering 0. Feeding `<MouseMove>` instead would put the pointer back where the
+  -- Takes the move out of the input queue, which only the main loop reads and a spec never reaches, so the pointer
+  -- lands there. `getchar` then skips it, answering 0. Feeding `<MouseMove>` alone would put the pointer back where the
   -- queue's first move left it.
   vim.fn.getchar(0)
+  -- From Neovim 0.13 `on_key` never sees a key `getchar` took, so the move is typed again for it. `!` stops `x`
+  -- leaving an `<Esc>` queued, which the next `getchar` would take in place of its move.
+  vim.api.nvim_feedkeys(vim.keycode("<MouseMove>"), "xt!", false)
   M.flush()
 end
 

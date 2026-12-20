@@ -231,6 +231,16 @@ describe("changeset.window", function()
       assert.is_nil(window.placeholder())
     end)
 
+    if vim.fn.has("nvim-0.13") == 1 then
+      it("stands through :only from another window", function()
+        local win = window.open(vim.api.nvim_create_buf(false, true))
+
+        vim.cmd("only")
+
+        assert.is_true(vim.api.nvim_win_is_valid(win))
+      end)
+    end
+
     it("opens along the bottom when the editor is too narrow to stand it beside the files", function()
       vim.o.columns = 100
       vim.cmd("vsplit")
@@ -356,6 +366,29 @@ describe("changeset.window", function()
       vim.api.nvim_win_set_buf(win, vim.api.nvim_create_buf(true, false))
 
       assert.is_nil(window.win())
+    end)
+
+    it("leaves :only to close a window another buffer took from it", function()
+      local win = window.open(vim.api.nvim_create_buf(false, true))
+      vim.api.nvim_win_set_buf(win, vim.api.nvim_create_buf(true, false))
+      window.close()
+
+      vim.cmd("only")
+
+      assert.is_false(vim.api.nvim_win_is_valid(win))
+    end)
+
+    it("leaves :only to close the window it hands back", function()
+      vim.cmd("only")
+      local outside = vim.api.nvim_get_current_win()
+      local win = window.open(vim.api.nvim_create_buf(false, true))
+      vim.api.nvim_win_close(outside, true)
+      window.close()
+      vim.cmd("split")
+
+      vim.cmd("only")
+
+      assert.is_false(vim.api.nvim_win_is_valid(win))
     end)
 
     it("hands its window an ordinary buffer when nothing is left to fall back to", function()
