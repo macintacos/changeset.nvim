@@ -74,10 +74,9 @@ local function scratch()
 end
 
 ---Keep a side preview in step with the active picker until it stops.
----@param preview fun(buf_id: integer, item: any) The picker's `source.preview`.
+---@param source { preview: fun(buf_id: integer, item: any), show: fun(...) } The picker's `source`.
 ---@param main integer The picker's list window.
-local function attach(preview, main)
-  local ns = vim.api.nvim_create_namespace("changeset.pick_preview")
+local function attach(source, main)
   local group = vim.api.nvim_create_augroup("changeset.pick_preview_session", { clear = true })
   local win ---@type integer?
   local shown
@@ -93,7 +92,7 @@ local function attach(preview, main)
     local buf = scratch()
     vim.api.nvim_win_set_buf(win, buf)
     if item ~= nil then
-      preview(buf, item)
+      source.preview(buf, item)
       vim.api.nvim_win_call(win, window.reveal_cursor)
     end
     -- mini.pick has already redrawn for this key and is blocked in getcharstr,
@@ -123,22 +122,23 @@ local function attach(preview, main)
   end
 
   local function detach()
-    vim.on_key(nil, ns)
     vim.api.nvim_del_augroup_by_id(group)
     if win and vim.api.nvim_win_is_valid(win) then
       vim.api.nvim_win_close(win, true)
     end
   end
 
-  -- mini.pick emits no event when the current item moves, but every move is a
-  -- key it reads. Scheduled so the picker has handled the key before we look.
-  vim.on_key(function()
-    vim.schedule(render)
-  end, ns)
-
-  -- Refresh the preview when matching lands: a query change resets the current
-  -- item without a move key.
-  vim.api.nvim_create_autocmd("User", { group = group, pattern = "MiniPickMatch", callback = render })
+  -- mini.pick emits no event when the current item moves, but redraws its list
+  -- through `source.show` after every key and every match. Scheduled so the
+  -- picker finishes that redraw before we look.
+  require("mini.pick").set_picker_opts({
+    source = {
+      show = function(...)
+        source.show(...)
+        vim.schedule(render)
+      end,
+    },
+  })
 
   -- Scheduled: mini.pick refits the list from its own `VimResized` handler.
   vim.api.nvim_create_autocmd("VimResized", { group = group, callback = vim.schedule_wrap(place) })
@@ -159,7 +159,7 @@ function M.setup()
       local pick = require("mini.pick")
       local opts, state = pick.get_picker_opts(), pick.get_picker_state()
       if opts and state and opts.window.config == window_config then
-        attach(opts.source.preview, state.windows.main)
+        attach(opts.source, state.windows.main)
       end
     end,
   })
