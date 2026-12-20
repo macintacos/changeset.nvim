@@ -1700,6 +1700,10 @@ repository's deliberate choice is none of that save's business.
   global copy too, which the next buffer in it and every split off it would take for the
   user's own. When the sidebar is the last window, closing it shows an empty buffer there
   and gives each option back with `:setlocal {option}<`.
+- **From Neovim 0.13 the sidebar's window is `'winpinned'`.** `:only` and `:fclose` then
+  leave it standing, while `q`, the toggle and `:q` in it name the window and still close
+  it. Closing the sidebar unpins a window it leaves standing, the last one or one another
+  buffer took: that window is the user's again, and `:only` must be able to close it.
 - **A preview split off a lone sidebar closes with it.** It held nothing of the user's, so
   `q` and the toggle close it, unless a file was opened in it or it is the last window
   left.

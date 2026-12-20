@@ -86,6 +86,9 @@ local SIDEBAR_OPTIONS = {
   linebreak = true,
 }
 
+-- Neovim 0.13's 'winpinned' keeps the sidebar through `:only` and `:fclose`.
+local PINNABLE = vim.fn.has("nvim-0.13") == 1
+
 ---Keep the size `layout` gave `win` when other windows open and close.
 ---@param win integer
 ---@param layout changeset.Layout
@@ -410,6 +413,9 @@ function M.open(buf)
   for name, value in pairs(SIDEBAR_OPTIONS) do
     setlocal(sidebar.win, name, value)
   end
+  if PINNABLE then
+    setlocal(sidebar.win, "winpinned", true)
+  end
   M.relayout()
 
   -- Opening a window is the editor's business to settle, and 'equalalways' is
@@ -705,6 +711,11 @@ function M.close()
       vim.api.nvim_win_close(borrowed_win, true)
       borrowed[borrowed_win] = nil
     end
+  end
+
+  -- A window left standing below is the user's, for `:only` to close.
+  if PINNABLE and win and vim.api.nvim_win_is_valid(win) then
+    setlocal(win, "winpinned", false)
   end
 
   -- One another buffer has taken is the user's window now.
