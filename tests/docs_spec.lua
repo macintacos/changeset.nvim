@@ -108,14 +108,14 @@ describe("doc/changeset.nvim.txt", function()
     vim.fn.writefile(vim.fn.readfile(root .. "/doc/changeset.nvim.txt"), dir .. "/changeset.nvim.txt")
     -- In a child: from Neovim 0.13 `:helptags` is Lua calling the global `assert`, which a spec's luassert replaces.
     local helptags = "helptags " .. vim.fn.fnameescape(dir)
-    local generated = vim
+    local child = vim
       .system({ vim.v.progpath, "--clean", "--headless", "-c", helptags, "-c", "qa!" }, { text = true })
       :wait()
     local tags = vim.fn.filereadable(dir .. "/tags") == 1
         and "\n" .. table.concat(vim.fn.readfile(dir .. "/tags"), "\n")
       or ""
     vim.fn.delete(dir, "rf")
-    assert.are.equal("", generated.stderr)
+    assert.are.equal("", child.stderr)
     assert.truthy((tags:find("\nchangeset%.nvim%-options\t")))
   end)
 end)
