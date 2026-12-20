@@ -95,7 +95,7 @@ local function attach(source, main)
       source.preview(buf, item)
       vim.api.nvim_win_call(win, window.reveal_cursor)
     end
-    -- mini.pick has already redrawn for this key and is blocked in getcharstr,
+    -- mini.pick has already redrawn its list and is blocked in getcharstr,
     -- which does not repaint on its own.
     vim.cmd.redraw()
   end
